@@ -12,7 +12,17 @@ dotnet run --project backend/StockWatch.Api --launch-profile http
 dotnet test backend/StockWatch.Tests/StockWatch.Tests.csproj
 ```
 
-With the default demo provider, visit `http://localhost:5140/api/screening/latest`. Demo prices and fundamentals are synthetic. The frontend directory contains package metadata only. The endpoint below is the integration point for a UI.
+With the default demo provider, visit `http://localhost:5140/api/screening/latest`. Demo prices and fundamentals are synthetic. Start the frontend in a second terminal with Node.js 22.12+ or 20.19+:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:5140` by default. Override the proxy target with `STOCKWATCH_API_TARGET` if your API runs on a different port.
+
+Run `npm test` and `npm run build` from `frontend`. For deployment, serve `frontend/dist` and route `/api` to the backend on the same origin. If you deploy the API separately, set `VITE_API_BASE_URL` when building the frontend and set `Frontend__Origin` on the API to the frontend origin.
 
 ## Configure the universe and feed
 
