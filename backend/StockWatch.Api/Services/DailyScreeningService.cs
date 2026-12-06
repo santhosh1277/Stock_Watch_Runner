@@ -34,6 +34,13 @@ public sealed class DailyScreeningService(
                     settings.DataMode, settings.MinimumScore, settings.MinimumHistory);
                 if (ShouldPublish(store.Latest, snapshot))
                 {
+                    if (settings.Provider is "csv" or "httpcsv")
+                    {
+                        var catalog = scope.ServiceProvider.GetRequiredService<FeedStockCatalog>();
+                        await catalog.SaveAsync(history, settings.Universe, snapshot!.SessionDate,
+                            isDelayedEod: settings.Provider == "httpcsv", stoppingToken);
+                    }
+
                     store.Publish(snapshot!);
                     logger.LogInformation("Published {Count} ranked candidates for {SessionDate} ({DataMode}).",
                         snapshot!.Candidates.Count, snapshot.SessionDate, snapshot.DataMode);

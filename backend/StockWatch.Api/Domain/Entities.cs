@@ -11,6 +11,7 @@ public sealed class Stock
     public decimal? ReturnOnEquity { get; set; }
     public decimal? DebtToEquity { get; set; }
     public bool IsDemoData { get; set; }
+    public bool IsDelayedEod { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public List<DailyBar> Bars { get; set; } = [];
 }

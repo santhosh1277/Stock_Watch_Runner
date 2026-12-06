@@ -136,7 +136,7 @@ public sealed class ScreeningEngine
             score,
             risk,
             reason,
-            stock.IsDemoData ? "DEMO" : "HISTORICAL_CSV",
+            stock.IsDemoData ? "DEMO" : stock.IsDelayedEod ? "DELAYED_EOD" : "HISTORICAL_CSV",
             stock.UpdatedAtUtc)
         {
             PriceSession = latest?.Date,

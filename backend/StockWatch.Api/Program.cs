@@ -15,6 +15,7 @@ builder.Services.AddSingleton(screeningSettings);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ScreeningSnapshotStore>();
 builder.Services.AddScoped<SnapshotBuilder>();
+builder.Services.AddScoped<FeedStockCatalog>();
 
 builder.Services.AddDbContext<StockWatchDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<ScreeningEngine>();
@@ -60,7 +61,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         await db.SaveChangesAsync();
     }
 
-    if (await db.Stocks.CountAsync() == 0 && dataProvider == "csv")
+    if (dataProvider == "csv" && !screeningSettings.Enabled && await db.Stocks.CountAsync() == 0)
     {
         var provider = scope.ServiceProvider.GetRequiredService<IMarketDataProvider>();
         try
@@ -84,13 +85,16 @@ app.MapGet("/api/market/overview", async (StockWatchDbContext db, ScreeningEngin
 {
     var stocks = await db.Stocks.Include(stock => stock.Bars).ToListAsync(cancellationToken);
     var screened = stocks.Select(screener.Evaluate).ToArray();
+    var modes = screened.Select(stock => stock.DataMode).Distinct().ToArray();
+    var mode = modes.Length > 1 ? "MIXED" :
+        modes.SingleOrDefault() switch { "DELAYED_EOD" => "DELAYED_EOD", "HISTORICAL_CSV" => "HISTORICAL", _ => "DEMO" };
     return Results.Ok(new MarketOverview(
         screened.Length,
         screened.Count(stock => stock.DailyChangePercent > 0),
         screened.Count(stock => stock.DailyChangePercent < 0),
         screened.Count(stock => stock.DailyChangePercent == 0),
         screened.AverageOrDefault(stock => stock.DailyChangePercent),
-        stocks.All(stock => stock.IsDemoData) ? "DEMO" : "HISTORICAL",
+        mode,
         DateTimeOffset.UtcNow));
 });
 
@@ -102,8 +106,8 @@ app.MapGet("/api/stocks", async (
     string? risk,
     decimal? minScore,
     string? sort,
-    int page,
-    int pageSize,
+    int? page,
+    int? pageSize,
     CancellationToken cancellationToken) =>
 {
     var entities = await db.Stocks.Include(stock => stock.Bars).ToListAsync(cancellationToken);
@@ -125,11 +129,12 @@ app.MapGet("/api/stocks", async (
         _ => stocks.OrderByDescending(stock => stock.ResearchScore)
     };
 
-    var safePage = Math.Max(page, 1);
-    var safePageSize = Math.Clamp(pageSize == 0 ? 50 : pageSize, 1, 100);
+    var safePage = Math.Max(page ?? 1, 1);
+    var safePageSize = Math.Clamp(pageSize is null or 0 ? 50 : pageSize.Value, 1, 100);
+    var offset = (int)Math.Min(int.MaxValue, (long)(safePage - 1) * safePageSize);
     var all = stocks.ToArray();
     return Results.Ok(new PagedResult<StockScreeningResult>(
-        all.Skip((safePage - 1) * safePageSize).Take(safePageSize).ToArray(),
+        all.Skip(offset).Take(safePageSize).ToArray(),
         all.Length,
         safePage,
         safePageSize));
@@ -206,6 +211,9 @@ app.MapPost("/api/import/csv", async (
             db.Stocks.Add(stock);
             continue;
         }
+
+        if (existing.IsDelayedEod)
+            return Results.Conflict(new { error = "This symbol is managed by the delayed market data feed." });
 
         existing.CompanyName = stock.CompanyName;
         existing.Sector = stock.Sector;
