@@ -43,6 +43,12 @@ Run `npm test` and `npm run build` from `frontend`. Select a ranked symbol to vi
 
 For deployment, serve `frontend/dist` and route `/api` to the backend on the same origin. If you deploy the API separately, set `VITE_API_BASE_URL` when building the frontend and set `Frontend__Origin` on the API to the frontend origin.
 
+## Groww NSE quotes
+
+With an active Groww Trading API subscription, generate an access token in Groww under Settings → Trading APIs. Start the app with `./Start-StockWatch.ps1 -Groww` and enter the token at the masked local prompt. For an existing database set `ConnectionStrings__StockWatch` first. Direct API launches can use the server environment variable `Groww__AccessToken`. Restart with a new token after expiry.
+
+The optional panel polls `GET /api/quotes/groww` every 15 seconds. The backend reads the [Groww quote API](https://groww.in/trade-api/docs/curl/live-data) for RELIANCE, TCS and INFY by default. Override `Groww__Symbols` with one to five comma-separated NSE cash symbols. Prices show the exchange trade time. The screening scores and history still use the separately configured daily provider. Use this integration locally with your own account.
+
 ## Configure the universe and feed
 
 | Environment variable | Default | Purpose |

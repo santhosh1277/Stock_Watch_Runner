@@ -1,4 +1,6 @@
+param([switch]$Groww)
 $ErrorActionPreference = 'Stop'
+$previousToken = $env:Groww__AccessToken
 
 Push-Location $PSScriptRoot
 try {
@@ -26,9 +28,15 @@ try {
         Pop-Location
     }
 
+    if ($Groww) {
+        $credential = Read-Host 'Groww access token' -AsSecureString
+        if ($credential.Length -eq 0) { throw 'A Groww access token is required.' }
+        $env:Groww__AccessToken = [Net.NetworkCredential]::new('', $credential).Password
+    }
     dotnet run --project backend/StockWatch.Api --launch-profile http
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {
+    $env:Groww__AccessToken = $previousToken
     Pop-Location
 }
