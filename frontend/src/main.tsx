@@ -4,6 +4,7 @@ import { dataModeLabel, filterCandidates, type RankedStock } from './screening';
 import { useScreening } from './useScreening';
 import { StockPanel, WatchlistPanel } from './StockPanels';
 import { useWatchlist } from './useWatchlist';
+import { GrowwQuotes } from './GrowwQuotes';
 import './styles.css';
 
 const sessionFormat = new Intl.DateTimeFormat('en-IN', {
@@ -109,6 +110,7 @@ function App() {
           </button>
         </div>
 
+        <GrowwQuotes />
         <section className="snapshot" aria-label="Market data snapshot">
           <div className="snapshot-top">
             <span className="snapshot-name">Screening snapshot</span>

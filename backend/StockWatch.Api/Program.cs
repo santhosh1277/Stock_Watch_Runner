@@ -36,6 +36,13 @@ builder.Services.AddScoped<IMarketDataProvider>(services => dataProvider switch
 });
 builder.Services.AddSingleton<IndianMarketCalendar>();
 builder.Services.AddHostedService<DailyScreeningService>();
+builder.Services.AddHttpClient("Groww", client =>
+{
+    client.BaseAddress = new Uri("https://api.groww.in/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<GrowwQuotes>();
+builder.Services.AddHostedService(services => services.GetRequiredService<GrowwQuotes>());
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:5173")
         .WithExposedHeaders("ETag", "Retry-After")
@@ -102,6 +109,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.MapGet("/api/screening/latest", ScreeningEndpoints.GetLatest);
+app.MapGet("/api/quotes/groww", (GrowwQuotes quotes, HttpResponse response) =>
+{
+    response.Headers.CacheControl = "no-store";
+    return Results.Ok(quotes.Latest);
+});
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
