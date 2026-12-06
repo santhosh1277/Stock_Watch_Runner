@@ -1,2 +1,64 @@
-# Stock_Watch_Runner
-Check for potential stock oppurtunities from the market on day to day basis
+# Stock Watch Runner
+
+Stock Watch Runner screens Indian equities after the close and publishes a ranked research snapshot for a UI. Scores are rule-based research signals. They do not predict or guarantee returns or constitute investment advice.
+
+## Run locally
+
+Requires the .NET 8 runtime and SDK, and a PostgreSQL database. The API applies its existing database migrations at startup. Set the database connection string in your environment or secret store.
+
+```powershell
+$env:ConnectionStrings__StockWatch = 'Host=localhost;Port=5432;Database=stockwatch;Username=postgres;Password=YOUR_LOCAL_PASSWORD'
+dotnet run --project backend/StockWatch.Api --launch-profile http
+dotnet test backend/StockWatch.Tests/StockWatch.Tests.csproj
+```
+
+With the default demo provider, visit `http://localhost:5140/api/screening/latest`. Demo prices and fundamentals are synthetic. The frontend directory contains package metadata only. The endpoint below is the integration point for a UI.
+
+## Configure the universe and feed
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `MarketData__Provider` | `demo` | `demo`, `csv`, or `httpcsv` |
+| `MarketData__CsvPath` | — | File path for a local historical CSV |
+| `MarketData__FeedUrl` | — | HTTPS endpoint serving normalized daily CSV for `httpcsv` |
+| `MarketData__FeedToken` | — | Optional bearer token, supplied through secrets |
+| `Screening__Symbols` | Provider universe | Comma-separated exchange symbols, for example `RELIANCE,TCS,INFY,HDFCBANK,M&M` |
+| `Screening__MinimumScore` | `60` | Minimum research score, from 0 to 100 |
+| `Screening__MinimumHistory` | `50` | Minimum session bars, from 50 to 1,000 |
+| `Screening__PublishAfterIst` | `16:30` | India time cutoff in 24-hour `HH:mm` |
+| `Screening__RetryMinutes` | `5` | Refresh check interval, from 1 to 60 minutes |
+| `Screening__Enabled` | `true` | Enable the scheduled worker |
+| `MarketCalendar__Holidays` | — | Comma-separated full-market closures in `yyyy-MM-dd` |
+| `MarketCalendar__SpecialSessions` | — | Comma-separated exceptional trading dates in `yyyy-MM-dd` |
+| `Frontend__Origin` | `http://localhost:5173` | Allowed origin for cross-origin UI requests |
+
+Use one unambiguous exchange symbol per equity. The sample universe is illustrative. Populate the exchange calendar for the intended market and keep it current. Special sessions use the configured cutoff. Increase the cutoff for feeds that publish later.
+
+Both CSV sources use the required columns `Symbol,Date,Open,High,Low,Close,Volume`. Use dates in `yyyy-MM-dd`, prices in INR and volume in shares. Optional metadata includes `CompanyName,Sector,MarketCapCrores,PeRatio,PbRatio,ReturnOnEquity,DebtToEquity`. Put current, point-in-time fundamentals on the first row for each symbol and provide ROE in percentage points. Supply one completed bar per symbol and date, with consistent corporate-action adjustment across the OHLC series. Source at least 200 sessions per symbol to compute the long moving average and avoid the short-history penalty. The HTTPS provider accepts up to 10 MB and the CSV parser accepts up to 100,000 rows. Serve the normalized file from a trusted vendor adapter or your own authorized feed gateway.
+
+### Data labels
+
+| API value | Meaning |
+| --- | --- |
+| `DEMO` | Synthetic prices and fundamentals |
+| `HISTORICAL_CSV` | Completed daily bars from a local file |
+| `DELAYED_EOD` | Completed daily bars retrieved from the HTTPS feed |
+
+The UI can receive fresh screening results as soon as it polls again. Every price in a snapshot is a completed daily close. Live exchange quotes require a separate real-time feed integration and a licence covering display to the intended audience. An HTTPS feed can be licensed and still deliver end-of-day data. See [NSE market data products](https://www.nseindia.com/market-data/real-time-data-subscription).
+
+## UI contract
+
+Poll `GET /api/screening/latest` approximately every 30–60 seconds. Keep the last response and let the browser revalidate, or send its `ETag` as `If-None-Match`. A `304` means reuse the previous response. Before the first snapshot, `503` reports `awaiting_snapshot` with `Retry-After` in seconds. If the worker is disabled, `503` reports `disabled`.
+
+A `200` includes:
+
+- `snapshot.id`, `publishedAtUtc`, `sessionDate` and `dataMode`. Publication time is when this API generated the snapshot. Session date is the India trading session represented by the prices.
+- `expectedSession` and `isStale`. Display the labelled last successful snapshot with a stale indicator when its session predates the expected session.
+- `universeSize`, `currentSymbolCount`, `excludedSymbols` and ranked `candidates` inside the snapshot. Exclusions cover missing symbols, older bars and insufficient history. A current snapshot with fewer current symbols than universe members has partial coverage. A candidate omitted by the score threshold does not count as a coverage exclusion.
+- `scoreDisclaimer`. Show it alongside the rankings. Each candidate contains `rank` and `stock`, with score, risk, reasons, source mode, session and indicators.
+
+The worker scans at startup using the latest expected completed session. After the configured India cutoff on a trading day, the target moves forward. Failed or incomplete loads are retried. Older input cannot replace a newer snapshot. Snapshots are cached in memory per API instance and rebuilt from the feed after a restart. Use a single API instance for consistent snapshot versions. Existing catalog, watchlist and CSV upload APIs use PostgreSQL. Schedule the screening feed through the configured file or HTTPS endpoint.
+
+## Ranking methodology
+
+The existing engine combines 20- and 50-session moving-average trend, MACD, RSI, relative volume and available fundamentals. It applies penalties for short histories, missing fundamentals, low liquidity, high ATR relative to price and high leverage. The output also exposes a 200-session moving average where history permits. Candidates are sorted by descending score, lower risk, then symbol. News sentiment remains unavailable. Scores have not been calibrated to expected returns.

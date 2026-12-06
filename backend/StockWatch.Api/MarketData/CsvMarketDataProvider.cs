@@ -39,6 +39,7 @@ public sealed class CsvMarketDataProvider(IConfiguration configuration) : IMarke
             throw new InvalidDataException($"Missing CSV columns: {string.Join(", ", missing)}.");
 
         var groups = new Dictionary<string, Stock>(StringComparer.OrdinalIgnoreCase);
+        var sessions = new HashSet<(string Symbol, DateOnly Date)>();
         var lineNumber = 1;
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
@@ -54,7 +55,7 @@ public sealed class CsvMarketDataProvider(IConfiguration configuration) : IMarke
             try
             {
                 var symbol = Value("Symbol").ToUpperInvariant();
-                if (symbol.Length is < 1 or > 20 || symbol.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-'))
+                if (symbol.Length is < 1 or > 20 || symbol.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '-' and not '&'))
                     throw new FormatException("Invalid stock symbol.");
                 var date = DateOnly.Parse(Value("Date"), CultureInfo.InvariantCulture);
                 var open = decimal.Parse(Value("Open"), CultureInfo.InvariantCulture);
@@ -73,13 +74,18 @@ public sealed class CsvMarketDataProvider(IConfiguration configuration) : IMarke
                         Symbol = symbol,
                         CompanyName = OptionalValue(fields, columns, "CompanyName") is { Length: > 0 } name ? name : symbol,
                         Sector = OptionalValue(fields, columns, "Sector") is { Length: > 0 } sector ? sector : "Unclassified",
+                        MarketCapCrores = OptionalDecimal(fields, columns, "MarketCapCrores"),
+                        PeRatio = OptionalDecimal(fields, columns, "PeRatio"),
+                        PbRatio = OptionalDecimal(fields, columns, "PbRatio"),
+                        ReturnOnEquity = OptionalDecimal(fields, columns, "ReturnOnEquity"),
+                        DebtToEquity = OptionalDecimal(fields, columns, "DebtToEquity"),
                         IsDemoData = false,
                         UpdatedAtUtc = DateTimeOffset.UtcNow
                     };
                     groups.Add(symbol, stock);
                 }
 
-                if (stock.Bars.Any(bar => bar.Date == date))
+                if (!sessions.Add((symbol, date)))
                     throw new FormatException("Duplicate symbol/date rows are not allowed.");
                 stock.Bars.Add(new DailyBar { Date = date, Open = open, High = high, Low = low, Close = close, Volume = volume });
             }
@@ -95,6 +101,12 @@ public sealed class CsvMarketDataProvider(IConfiguration configuration) : IMarke
             return stock;
         }).ToArray();
     }
+
+    private static decimal? OptionalDecimal(
+        IReadOnlyList<string> fields, IReadOnlyDictionary<string, int> columns, string name) =>
+        OptionalValue(fields, columns, name) is { Length: > 0 } value
+            ? decimal.Parse(value, CultureInfo.InvariantCulture)
+            : null;
 
     private static string OptionalValue(IReadOnlyList<string> fields, IReadOnlyDictionary<string, int> columns, string name) =>
         columns.TryGetValue(name, out var index) && index < fields.Count ? fields[index].Trim() : "";

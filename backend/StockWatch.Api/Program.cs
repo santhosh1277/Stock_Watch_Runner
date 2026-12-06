@@ -9,22 +9,31 @@ using StockWatch.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("StockWatch")
     ?? "Host=localhost;Port=5432;Database=stockwatch";
-var dataProvider = builder.Configuration["MarketData:Provider"]?.ToLowerInvariant() ?? "demo";
+var screeningSettings = new ScreeningSettings(builder.Configuration);
+var dataProvider = screeningSettings.Provider;
+builder.Services.AddSingleton(screeningSettings);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ScreeningSnapshotStore>();
+builder.Services.AddScoped<SnapshotBuilder>();
 
 builder.Services.AddDbContext<StockWatchDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<ScreeningEngine>();
 builder.Services.AddScoped<CsvMarketDataProvider>();
 builder.Services.AddSingleton<DemoMarketDataProvider>();
+builder.Services.AddHttpClient<HttpCsvMarketDataProvider>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IMarketDataProvider>(services => dataProvider switch
 {
     "demo" => services.GetRequiredService<DemoMarketDataProvider>(),
     "csv" => services.GetRequiredService<CsvMarketDataProvider>(),
+    "httpcsv" => services.GetRequiredService<HttpCsvMarketDataProvider>(),
     _ => throw new InvalidOperationException($"Unsupported market data provider: {dataProvider}.")
 });
 builder.Services.AddSingleton<IndianMarketCalendar>();
 builder.Services.AddHostedService<DailyScreeningService>();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:5173")
+        .WithExposedHeaders("ETag", "Retry-After")
         .AllowAnyHeader()
         .AllowAnyMethod()));
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -54,10 +63,20 @@ await using (var scope = app.Services.CreateAsyncScope())
     if (await db.Stocks.CountAsync() == 0 && dataProvider == "csv")
     {
         var provider = scope.ServiceProvider.GetRequiredService<IMarketDataProvider>();
-        db.Stocks.AddRange(await provider.LoadAsync(CancellationToken.None));
+        try
+        {
+            db.Stocks.AddRange(await provider.LoadAsync(CancellationToken.None));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            app.Logger.LogWarning("CSV catalog seeding failed ({ErrorType}). Screening will retry independently.",
+                exception.GetType().Name);
+        }
         await db.SaveChangesAsync();
     }
 }
+
+app.MapGet("/api/screening/latest", ScreeningEndpoints.GetLatest);
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
