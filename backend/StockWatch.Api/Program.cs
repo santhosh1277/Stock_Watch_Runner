@@ -9,6 +9,9 @@ using StockWatch.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("StockWatch")
     ?? "Host=localhost;Port=5432;Database=stockwatch";
+var databaseStartupSeconds = builder.Configuration.GetValue("Database:StartupTimeoutSeconds", 20);
+if (databaseStartupSeconds <= 0)
+    throw new InvalidOperationException("Database:StartupTimeoutSeconds must be positive.");
 var screeningSettings = new ScreeningSettings(builder.Configuration);
 var dataProvider = screeningSettings.Provider;
 builder.Services.AddSingleton(screeningSettings);
@@ -47,6 +50,13 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     await context.Response.WriteAsJsonAsync(new { error = "An unexpected server error occurred." });
 }));
 app.UseCors();
+
+if (!await DatabaseStartup.WaitAsync(connectionString, TimeSpan.FromSeconds(databaseStartupSeconds), app.Logger))
+{
+    await app.DisposeAsync();
+    Environment.ExitCode = 1;
+    return;
+}
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

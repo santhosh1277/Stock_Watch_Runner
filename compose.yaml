@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: stockwatch
+      POSTGRES_USER: stockwatch
+      POSTGRES_PASSWORD: stockwatch-local
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - stockwatch_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "stockwatch", "-d", "stockwatch"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  stockwatch_db:

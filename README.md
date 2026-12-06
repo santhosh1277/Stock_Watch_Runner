@@ -4,13 +4,20 @@ Stock Watch Runner screens Indian equities after the close and publishes a ranke
 
 ## Run locally
 
-Requires the .NET 8 runtime and SDK, and a PostgreSQL database. The API applies its existing database migrations at startup. Set the database connection string in your environment or secret store.
+Requires the .NET 8 SDK and a PostgreSQL database. With Docker Compose, start PostgreSQL from the repository root before starting the API or pressing F5 in Visual Studio.
+
+```powershell
+docker compose up -d --wait db
+dotnet run --project backend/StockWatch.Api --launch-profile http
+```
+
+The Development profile uses the Compose database on localhost port 5432. If PostgreSQL is already running on that port, use the existing server and override the connection string in the API terminal or your local secret store.
 
 ```powershell
 $env:ConnectionStrings__StockWatch = 'Host=localhost;Port=5432;Database=stockwatch;Username=postgres;Password=YOUR_LOCAL_PASSWORD'
-dotnet run --project backend/StockWatch.Api --launch-profile http
-dotnet test backend/StockWatch.Tests/StockWatch.Tests.csproj
 ```
+
+The API waits up to 20 seconds for PostgreSQL, then applies migrations. Set `Database__StartupTimeoutSeconds` for a slower startup. If startup reports that PostgreSQL is unreachable, verify the server is listening on the configured host and port, then restart the API. If Visual Studio paused on the connection exception, start PostgreSQL before restarting the debugger.
 
 With the default demo provider, visit `http://localhost:5140/api/screening/latest`. Demo prices and fundamentals are synthetic. Start the frontend in a second terminal with Node.js 22.12+ or 20.19+:
 
