@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 280px; }
 button, input { font: inherit; }
-button:focus-visible, input:focus-visible, summary:focus-visible {
+button:focus-visible, input:focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 3px;
 }
@@ -81,8 +81,8 @@ tbody tr:hover { background: #1a2824; }
 .number, .rank { font-variant-numeric: tabular-nums; }
 .number { text-align: right; white-space: nowrap; }
 .price { color: #e0eae4; }
-.stock summary { cursor: pointer; }
-.stock p { max-width: 36ch; margin-top: 5px; color: var(--muted); font-size: .79rem; font-weight: 400; }
+.stock-link { border: 0; background: none; color: var(--mint); padding: 0; font-weight: 750; cursor: pointer; }
+.stock-link:hover { text-decoration: underline; }
 .symbol { font-weight: 750; }
 .company { margin-left: 8px; font-size: .78rem; font-weight: 450; overflow-wrap: anywhere; }
 .gain { color: var(--mint); }
@@ -91,6 +91,28 @@ tbody tr:hover { background: #1a2824; }
 .score { background: #223b31; color: var(--mint); padding: 3px 8px; border-radius: 5px; font-weight: 750; }
 .empty { padding: 32px 24px; text-align: center; border-top: 1px solid var(--border); color: var(--muted); }
 .disclaimer { color: var(--muted); font-size: .82rem; line-height: 1.5; padding: 15px 2px 32px; }
+
+.stock-panel { margin-top: 27px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 14px; background: #151f1d; }
+.chart-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.stock-actions, .ranges { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel-button, .ranges button {
+  border: 1px solid #3a4d44; border-radius: 7px; padding: 6px 10px;
+  background: #182522; color: #d3e2d9; cursor: pointer; font-size: .83rem;
+}
+.panel-button:hover:enabled, .ranges button:hover { background: #294137; }
+.panel-button:disabled { opacity: .6; cursor: wait; }
+.ranges button[aria-pressed="true"] { border-color: #578570; background: #223b31; color: var(--mint); }
+.detail-subtitle, .detail-meta, .detail-notice { margin-top: 9px; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.detail-notice .panel-button { margin-left: 8px; }
+.detail-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.price-history { margin: 18px 0 0; padding: 13px; border: 1px solid var(--border); border-radius: 10px; background: #111a18; }
+.price-history h3 { margin: 0; font-size: .95rem; }
+.price-history h3 span { color: var(--muted); font-size: .75rem; margin-left: 4px; font-weight: 400; }
+.price-history canvas { display: block; width: 100%; height: clamp(150px, 30vw, 260px); margin-top: 6px; }
+.chart-dates { display: flex; justify-content: space-between; padding-right: 68px; color: var(--muted); font-size: .75rem; gap: 4px; }
+.price-history figcaption { margin-top: 14px; color: var(--muted); font-size: .8rem; }
+.watchlist { padding: 0; margin: 12px 0 0; list-style: none; }
+.watchlist li { display: flex; justify-content: space-between; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding-block: 8px; }
 
 @media (max-width: 720px) {
   .shell { padding-inline: 18px; }
@@ -102,7 +124,7 @@ tbody tr:hover { background: #1a2824; }
 @media (max-width: 450px) {
   .brand { height: 54px; }
   .snapshot-top { align-items: start; flex-direction: column; }
-  .snapshot, .table-heading { padding-inline: 13px; }
+  .snapshot, .table-heading, .stock-panel { padding-inline: 13px; }
   .metrics { gap: 7px; }
   .metrics > div + div { padding-left: 7px; }
   dt { font-size: .72rem; }
