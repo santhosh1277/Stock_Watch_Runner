@@ -22,7 +22,9 @@ npm run dev
 
 Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:5140` by default. Override the proxy target with `STOCKWATCH_API_TARGET` if your API runs on a different port.
 
-Run `npm test` and `npm run build` from `frontend`. For deployment, serve `frontend/dist` and route `/api` to the backend on the same origin. If you deploy the API separately, set `VITE_API_BASE_URL` when building the frontend and set `Frontend__Origin` on the API to the frontend origin.
+Run `npm test` and `npm run build` from `frontend`. Select a ranked symbol to view its completed closing prices. The detail view uses `GET /api/stocks/{symbol}`, and the watchlist uses `GET /api/watchlist` plus `POST` and `DELETE` on `/api/watchlist/{symbol}`. Delayed-feed symbols need the catalog persistence from [PR #3](https://github.com/santhosh1277/Stock_Watch_Runner/pull/3) to appear in the detail and watchlist endpoints.
+
+For deployment, serve `frontend/dist` and route `/api` to the backend on the same origin. If you deploy the API separately, set `VITE_API_BASE_URL` when building the frontend and set `Frontend__Origin` on the API to the frontend origin.
 
 ## Configure the universe and feed
 

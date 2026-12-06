@@ -37,12 +37,16 @@ export type ScreeningResponse =
 
 export const POLL_INTERVAL = 45_000;
 
+export function apiUrl(path: string) {
+  const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+  return `${base}/api${path}`;
+}
+
 export async function fetchScreening(
   etag: string | null,
   signal: AbortSignal,
 ): Promise<ScreeningResponse> {
-  const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
-  const response = await fetch(`${base}/api/screening/latest`, {
+  const response = await fetch(apiUrl('/screening/latest'), {
     signal,
     cache: 'no-store',
     headers: etag ? { 'If-None-Match': etag } : undefined,
