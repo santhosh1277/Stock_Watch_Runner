@@ -25,7 +25,14 @@ public sealed record StockScreeningResult(
     RiskLevel Risk,
     string Reason,
     string DataMode,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc)
+{
+    public decimal? Sma20 { get; init; }
+    public decimal? Sma50 { get; init; }
+    public decimal? Sma200 { get; init; }
+    public decimal? Macd { get; init; }
+    public DateOnly? PriceSession { get; init; }
+}
 
 public sealed record StockDetail(StockScreeningResult Summary, IReadOnlyList<DailyBar> History);
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
@@ -42,11 +49,13 @@ public sealed class ScreeningEngine
 {
     private const int MinimumHistoryForFullScore = 200;
 
-    public StockScreeningResult Evaluate(Stock stock)
+    public StockScreeningResult Evaluate(Stock stock) =>
+        Evaluate(stock, stock.Bars.OrderBy(bar => bar.Date).ToArray());
+
+    internal StockScreeningResult Evaluate(Stock stock, IReadOnlyList<DailyBar> bars)
     {
-        var bars = stock.Bars.OrderBy(bar => bar.Date).ToArray();
         var latest = bars.LastOrDefault();
-        var previous = bars.Length > 1 ? bars[^2] : null;
+        var previous = bars.Count > 1 ? bars[^2] : null;
         var change = latest is null || previous is null || previous.Close == 0
             ? 0
             : (latest.Close - previous.Close) / previous.Close * 100;
@@ -71,8 +80,8 @@ public sealed class ScreeningEngine
         {
             stock.ReturnOnEquity.HasValue ? Math.Clamp(stock.ReturnOnEquity.Value * 2, 0, 100) : null,
             stock.DebtToEquity.HasValue ? Math.Clamp(100 - stock.DebtToEquity.Value * 30, 0, 100) : null,
-            stock.PeRatio.HasValue ? Math.Clamp(100 - Math.Max(0, stock.PeRatio.Value - 15) * 2, 0, 100) : null,
-            stock.PbRatio.HasValue ? Math.Clamp(100 - Math.Max(0, stock.PbRatio.Value - 2) * 15, 0, 100) : null
+            stock.PeRatio is > 0 ? Math.Clamp(100 - Math.Max(0, stock.PeRatio.Value - 15) * 2, 0, 100) : null,
+            stock.PbRatio is > 0 ? Math.Clamp(100 - Math.Max(0, stock.PbRatio.Value - 2) * 15, 0, 100) : null
         };
         var fundamentals = fundamentalComponents.Where(value => value.HasValue).Select(value => value!.Value).ToArray();
         var fundamentalScore = fundamentals.Length < 3 ? (decimal?)null : fundamentals.Average();
@@ -87,17 +96,17 @@ public sealed class ScreeningEngine
             ? 0
             : components.Sum(component => component.Weight * component.Score) / availableWeight;
         var penalties = 0m;
-        if (bars.Length < MinimumHistoryForFullScore) penalties += 15;
+        if (bars.Count < MinimumHistoryForFullScore) penalties += 15;
         if (!fundamentalScore.HasValue) penalties += 10;
         if (relativeVolume.HasValue && latest is not null && latest.Volume < 100_000) penalties += 10;
         if (atr.HasValue && latest is not null && latest.Close > 0 && atr.Value / latest.Close > 0.05m) penalties += 10;
         if (stock.DebtToEquity > 2) penalties += 10;
         score = Math.Clamp(score - penalties, 0, 100);
 
-        var risk = bars.Length < 50 || (stock.DebtToEquity > 2) ||
+        var risk = bars.Count < 50 || (stock.DebtToEquity > 2) ||
                    (atr.HasValue && latest is not null && latest.Close > 0 && atr.Value / latest.Close > 0.05m)
             ? RiskLevel.High
-            : !fundamentalScore.HasValue || bars.Length < MinimumHistoryForFullScore
+            : !fundamentalScore.HasValue || bars.Count < MinimumHistoryForFullScore
                 ? RiskLevel.Medium
                 : RiskLevel.Low;
 
@@ -109,7 +118,7 @@ public sealed class ScreeningEngine
                 : "moving-average history insufficient",
             relativeVolume.HasValue ? $"relative volume {relativeVolume.Value:F1}x" : "volume history insufficient",
             !fundamentalScore.HasValue ? "fundamentals unavailable" : "fundamental data available",
-            bars.Length < MinimumHistoryForFullScore ? "less than 200 sessions of history" : ""
+            bars.Count < MinimumHistoryForFullScore ? "less than 200 sessions of history" : ""
         }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
         return new StockScreeningResult(
@@ -128,6 +137,13 @@ public sealed class ScreeningEngine
             risk,
             reason,
             stock.IsDemoData ? "DEMO" : "HISTORICAL_CSV",
-            stock.UpdatedAtUtc);
+            stock.UpdatedAtUtc)
+        {
+            PriceSession = latest?.Date,
+            Sma20 = sma20,
+            Sma50 = sma50,
+            Sma200 = TechnicalIndicators.SimpleMovingAverage(bars, 200),
+            Macd = macd
+        };
     }
 }
