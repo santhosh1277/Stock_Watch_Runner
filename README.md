@@ -4,7 +4,17 @@ Stock Watch Runner screens Indian equities after the close and publishes a ranke
 
 ## Run locally
 
-Requires the .NET 8 SDK and a PostgreSQL database. With Docker Compose, start PostgreSQL from the repository root before starting the API or pressing F5 in Visual Studio.
+On Windows, install the .NET 8 SDK and Node.js 22.12+ or 20.19+. Start Docker Desktop for the local PostgreSQL service, or configure an existing PostgreSQL server with `ConnectionStrings__StockWatch`. From the repository root, run:
+
+```powershell
+.\Start-StockWatch.ps1
+```
+
+Open `http://localhost:5140/`. The launcher starts PostgreSQL when using Compose, builds the frontend, and starts the API. In Development, the API serves the built frontend and API on the same address.
+
+### Visual Studio and frontend development
+
+For F5 in Visual Studio, select the API project's **http** profile. Start PostgreSQL before launching the profile. Build the frontend first with `npm ci` and `npm run build` from `frontend`. Without a built frontend, the API's root opens the health endpoint.
 
 ```powershell
 docker compose up -d --wait db

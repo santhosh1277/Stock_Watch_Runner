@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using StockWatch.Api.Data;
 using StockWatch.Api.Domain;
 using StockWatch.Api.MarketData;
@@ -50,6 +51,19 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     await context.Response.WriteAsJsonAsync(new { error = "An unexpected server error occurred." });
 }));
 app.UseCors();
+
+var frontendPath = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "..", "frontend", "dist"));
+if (app.Environment.IsDevelopment() && File.Exists(Path.Combine(frontendPath, "index.html")))
+{
+    var frontendFiles = new PhysicalFileProvider(frontendPath);
+    app.Lifetime.ApplicationStopped.Register(frontendFiles.Dispose);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = frontendFiles });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = frontendFiles });
+}
+else if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/", () => Results.Redirect("/api/health"));
+}
 
 if (!await DatabaseStartup.WaitAsync(connectionString, TimeSpan.FromSeconds(databaseStartupSeconds), app.Logger))
 {
