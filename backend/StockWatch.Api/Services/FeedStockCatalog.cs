@@ -7,7 +7,7 @@ namespace StockWatch.Api.Services;
 public sealed class FeedStockCatalog(StockWatchDbContext db, IndianMarketCalendar calendar)
 {
     public async Task SaveAsync(
-        IReadOnlyList<Stock> history, IReadOnlySet<string> universe, DateOnly session,
+        IReadOnlyList<Stock> history, IReadOnlySet<string> universe, DateOnly session, bool isDelayedEod,
         CancellationToken cancellationToken)
     {
         var current = history.Where(stock =>
@@ -25,7 +25,8 @@ public sealed class FeedStockCatalog(StockWatchDbContext db, IndianMarketCalenda
                 stock = new Stock { Symbol = incoming.Symbol };
                 db.Stocks.Add(stock);
             }
-            else if (stock.IsDelayedEod && stock.Bars.Any(bar => bar.Date > session))
+            else if (!stock.IsDemoData && stock.IsDelayedEod == isDelayedEod &&
+                     stock.Bars.Any(bar => bar.Date > session))
             {
                 // A restart can see an older feed before the latest file is available again.
                 continue;
@@ -39,7 +40,7 @@ public sealed class FeedStockCatalog(StockWatchDbContext db, IndianMarketCalenda
             stock.ReturnOnEquity = incoming.ReturnOnEquity;
             stock.DebtToEquity = incoming.DebtToEquity;
             stock.IsDemoData = false;
-            stock.IsDelayedEod = true;
+            stock.IsDelayedEod = isDelayedEod;
             stock.UpdatedAtUtc = incoming.UpdatedAtUtc;
 
             var bars = stock.Bars.ToDictionary(bar => bar.Date);

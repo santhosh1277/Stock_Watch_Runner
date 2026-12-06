@@ -61,7 +61,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         await db.SaveChangesAsync();
     }
 
-    if (await db.Stocks.CountAsync() == 0 && dataProvider == "csv")
+    if (dataProvider == "csv" && !screeningSettings.Enabled && await db.Stocks.CountAsync() == 0)
     {
         var provider = scope.ServiceProvider.GetRequiredService<IMarketDataProvider>();
         try

@@ -34,10 +34,11 @@ public sealed class DailyScreeningService(
                     settings.DataMode, settings.MinimumScore, settings.MinimumHistory);
                 if (ShouldPublish(store.Latest, snapshot))
                 {
-                    if (settings.Provider == "httpcsv")
+                    if (settings.Provider is "csv" or "httpcsv")
                     {
                         var catalog = scope.ServiceProvider.GetRequiredService<FeedStockCatalog>();
-                        await catalog.SaveAsync(history, settings.Universe, snapshot!.SessionDate, stoppingToken);
+                        await catalog.SaveAsync(history, settings.Universe, snapshot!.SessionDate,
+                            isDelayedEod: settings.Provider == "httpcsv", stoppingToken);
                     }
 
                     store.Publish(snapshot!);
