@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/StockWatch.Api/StockWatch.Api.csproj" />
+    <Project Path="backend/StockWatch.Tests/StockWatch.Tests.csproj" />
+  </Folder>
+</Solution>
