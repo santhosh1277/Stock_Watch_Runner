@@ -55,6 +55,17 @@ public sealed class ScreeningTests
         Assert.Contains("RSI", result.Reason);
     }
 
+    [Theory]
+    [InlineData(true, false, "DEMO")]
+    [InlineData(false, false, "HISTORICAL_CSV")]
+    [InlineData(false, true, "DELAYED_EOD")]
+    public void Screener_PreservesCatalogDataMode(bool demo, bool delayed, string expected)
+    {
+        var stock = new Stock { IsDemoData = demo, IsDelayedEod = delayed, Bars = CreateBars(50) };
+
+        Assert.Equal(expected, new ScreeningEngine().Evaluate(stock).DataMode);
+    }
+
     [Fact]
     public async Task CsvProvider_ValidatesAndImportsHistoricalBars()
     {
