@@ -11,8 +11,14 @@ try {
 
     Push-Location frontend
     try {
-        npm.cmd ci
-        if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed.' }
+        $installedLock = Get-Item node_modules/.package-lock.json -ErrorAction SilentlyContinue
+        $projectLock = Get-Item package-lock.json
+        if (!$installedLock -or $installedLock.LastWriteTimeUtc -lt $projectLock.LastWriteTimeUtc) {
+            npm.cmd ci
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Frontend dependency installation failed. If Vite is running, stop it before retrying.'
+            }
+        }
         npm.cmd run build
         if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
     }
